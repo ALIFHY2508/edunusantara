@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Debug Auth & Storage</title>
+    <style>
+        body { font-family: monospace; margin: 20px; background: #1a1a2e; color: #00d4ff; }
+        .section { margin: 20px 0; padding: 15px; background: #16213e; border-left: 3px solid #00d4ff; }
+        h2 { color: #00ff88; }
+        .success { color: #00ff88; }
+        .error { color: #ff0055; }
+        .value { background: #0f3460; padding: 10px; margin: 5px 0; border-radius: 3px; }
+        button { padding: 10px 20px; margin: 5px; background: #00d4ff; color: #1a1a2e; border: none; cursor: pointer; border-radius: 3px; }
+        button:hover { background: #00ff88; }
+    </style>
+</head>
+<body>
+    <h1>🔍 EduNusantara Debug & Recovery Tool</h1>
+    
+    <div class="section">
+        <h2>1. Check Auth Status</h2>
+        <button onclick="checkAuth()">Check Auth Module</button>
+        <div id="auth-status"></div>
+    </div>
+
+    <div class="section">
+        <h2>2. Check Storage</h2>
+        <button onclick="checkStorage()">Check Local Storage</button>
+        <div id="storage-status"></div>
+    </div>
+
+    <div class="section">
+        <h2>3. Validate User Data</h2>
+        <button onclick="validateUserData()">Validate User</button>
+        <div id="validation-status"></div>
+    </div>
+
+    <div class="section">
+        <h2>4. Clear & Reset (Use if stuck in login loop)</h2>
+        <button onclick="resetStorage()" style="background: #ff6b6b; color: white;">🗑️ Clear All Storage</button>
+        <button onclick="redirectToLogin()" style="background: #00d4ff;">↩️ Go to Login</button>
+        <div id="reset-status"></div>
+    </div>
+
+    <div class="section">
+        <h2>5. Manual Test</h2>
+        <button onclick="simulateLogin()">Simulate Login (ahmad123)</button>
+        <button onclick="goToDashboard()">Go to Dashboard</button>
+        <div id="test-status"></div>
+    </div>
+
+    <script src="edunusantara-lms/edunusantara-lms/utils/storage.js"></script>
+    <script src="edunusantara-lms/edunusantara-lms/utils/auth.js"></script>
+
+    <script>
+        function log(elementId, message, type = 'info') {
+            const el = document.getElementById(elementId);
+            if (!el) return;
+            const className = type === 'error' ? 'error' : type === 'success' ? 'success' : 'value';
+            el.innerHTML += `<div class="${className}">👉 ${message}</div>`;
+        }
+
+        function checkAuth() {
+            const el = document.getElementById('auth-status');
+            el.innerHTML = '';
+            
+            log('auth-status', 'EDU_AUTH defined: ' + (typeof EDU_AUTH !== 'undefined' ? 'YES ✓' : 'NO ✗'), typeof EDU_AUTH !== 'undefined' ? 'success' : 'error');
+            
+            if (typeof EDU_AUTH === 'undefined') {
+                log('auth-status', 'Auth module not loaded!', 'error');
+                return;
+            }
+
+            const user = EDU_AUTH.getCurrentUser();
+            const isLoggedIn = EDU_AUTH.isLoggedIn();
+            
+            log('auth-status', 'Current User: ' + JSON.stringify(user, null, 2), user ? 'success' : 'error');
+            log('auth-status', 'Is Logged In: ' + isLoggedIn, isLoggedIn ? 'success' : 'error');
+        }
+
+        function checkStorage() {
+            const el = document.getElementById('storage-status');
+            el.innerHTML = '';
+
+            const keys = [
+                'edunusantara_current_user',
+                'edunusantara_users_db',
+                'edunusantara_session',
+                'edunusantara_token',
+                'edunusantara_users_registry'
+            ];
+
+            keys.forEach(key => {
+                const value = localStorage.getItem(key);
+                if (value) {
+                    try {
+                        const parsed = JSON.parse(value);
+                        log('storage-status', `${key} (${value.length} bytes):`, 'success');
+                        log('storage-status', JSON.stringify(parsed, null, 2), 'value');
+                    } catch (_) {
+                        log('storage-status', `${key}: ${value}`, 'value');
+                    }
+                } else {
+                    log('storage-status', `${key}: NOT FOUND`, 'error');
+                }
+            });
+        }
+
+        function validateUserData() {
+            const el = document.getElementById('validation-status');
+            el.innerHTML = '';
+
+            if (typeof EDU_AUTH === 'undefined') {
+                log('validation-status', 'Auth module not loaded', 'error');
+                return;
+            }
+
+            const user = EDU_AUTH.getCurrentUser();
+            if (!user) {
+                log('validation-status', 'No user data', 'error');
+                return;
+            }
+
+            const checks = {
+                'Has ID (string)': typeof user.id === 'string',
+                'Has Nama (string)': typeof user.nama === 'string' && user.nama.trim().length > 0,
+                'Has Kelas (number)': typeof user.kelas === 'number',
+                'Kelas in range 7-9': user.kelas >= 7 && user.kelas <= 9,
+                'Kelas type': typeof user.kelas + ' (should be number)',
+                'Full User Object': JSON.stringify(user, null, 2)
+            };
+
+            Object.entries(checks).forEach(([check, result]) => {
+                const type = typeof result === 'boolean' ? (result ? 'success' : 'error') : 'value';
+                log('validation-status', `${check}: ${result}`, type);
+            });
+        }
+
+        function resetStorage() {
+            const el = document.getElementById('reset-status');
+            el.innerHTML = '';
+
+            const keys = ['edunusantara_current_user', 'edunusantara_users_db', 'edunusantara_session', 'edunusantara_token', 'edunusantara_users_registry'];
+            
+            keys.forEach(key => {
+                localStorage.removeItem(key);
+            });
+
+            log('reset-status', 'All storage cleared ✓', 'success');
+            log('reset-status', 'Please reload page after clearing', 'info');
+        }
+
+        function redirectToLogin() {
+            window.location.href = 'edunusantara-lms/edunusantara-lms/login.html';
+        }
+
+        function simulateLogin() {
+            const el = document.getElementById('test-status');
+            el.innerHTML = '';
+
+            // Simulate successful registration
+            if (typeof EDU_AUTH === 'undefined') {
+                log('test-status', 'Auth module not loaded', 'error');
+                return;
+            }
+
+            const testUser = {
+                id: 'user_' + Date.now(),
+                nama: 'Test User Ahmad',
+                kelas: 7,
+                avatar: '👨‍🎓',
+                createdAt: new Date().toISOString()
+            };
+
+            log('test-status', 'Setting test user: ' + JSON.stringify(testUser), 'value');
+            const result = EDU_AUTH.setCurrentUser(testUser);
+            log('test-status', 'setCurrentUser result: ' + result, result ? 'success' : 'error');
+
+            const verify = EDU_AUTH.getCurrentUser();
+            log('test-status', 'Verification: ' + JSON.stringify(verify), verify ? 'success' : 'error');
+
+            log('test-status', 'Logged in: ' + EDU_AUTH.isLoggedIn(), EDU_AUTH.isLoggedIn() ? 'success' : 'error');
+        }
+
+        function goToDashboard() {
+            window.location.href = 'edunusantara-lms/edunusantara-lms/index.html';
+        }
+
+        // Auto-check on load
+        window.addEventListener('load', () => {
+            log('auth-status', 'Page loaded. Checking auth module...');
+            setTimeout(checkAuth, 500);
+        });
+    </script>
+</body>
+</html>

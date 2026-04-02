@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Auth System</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .test-result {
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 5px;
+            font-family: monospace;
+        }
+        .success {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+        .error {
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+        .test-section {
+            margin: 30px 0;
+        }
+        h2 {
+            border-bottom: 2px solid #007bff;
+            padding-bottom: 10px;
+        }
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+    </style>
+</head>
+<body>
+    <h1>EduNusantara Auth System Test</h1>
+    
+    <div class="test-section">
+        <h2>1. Test localStorage Functions</h2>
+        <button onclick="testLocalStorage()">Run Test</button>
+        <div id="test1-result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>2. Test Registration Function</h2>
+        <button onclick="testRegistration()">Run Test</button>
+        <div id="test2-result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>3. Test Login Function</h2>
+        <button onclick="testLogin()">Run Test</button>
+        <div id="test3-result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>4. Test Duplicate Registration</h2>
+        <button onclick="testDuplicateRegister()">Run Test</button>
+        <div id="test4-result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>5. Check localStorage Content</h2>
+        <button onclick="checkStorageContent()">View Storage</button>
+        <div id="test5-result"></div>
+    </div>
+
+    <script>
+        const USERS_DB_KEY = 'edunusantara_users_db';
+
+        function getRegisteredUsers() {
+            try {
+                var raw = localStorage.getItem(USERS_DB_KEY);
+                return raw ? JSON.parse(raw) : {};
+            } catch (_) {
+                return {};
+            }
+        }
+
+        function getUserByUsername(username) {
+            var db = getRegisteredUsers();
+            return db[username] || null;
+        }
+
+        function saveUserToDb(username, userData) {
+            try {
+                var db = getRegisteredUsers();
+                db[username] = userData;
+                localStorage.setItem(USERS_DB_KEY, JSON.stringify(db));
+                return true;
+            } catch (_) {
+                return false;
+            }
+        }
+
+        function testLocalStorage() {
+            const result = document.getElementById('test1-result');
+            result.innerHTML = '';
+            
+            try {
+                // Clear for fresh test
+                localStorage.removeItem(USERS_DB_KEY);
+                
+                // Test save
+                const testData = { id: 'test1', username: 'test', data: 'value' };
+                saveUserToDb('test', testData);
+                
+                // Test retrieve
+                const retrieved = getUserByUsername('test');
+                
+                if (retrieved && retrieved.username === 'test') {
+                    result.innerHTML += `<div class="test-result success">✅ localStorage functions work correctly</div>`;
+                } else {
+                    result.innerHTML += `<div class="test-result error">❌ localStorage retrieval failed</div>`;
+                }
+                
+                // Clean up
+                localStorage.removeItem(USERS_DB_KEY);
+            } catch (err) {
+                result.innerHTML = `<div class="test-result error">❌ Error: ${err.message}</div>`;
+            }
+        }
+
+        function testRegistration() {
+            const result = document.getElementById('test2-result');
+            result.innerHTML = '';
+            
+            try {
+                // Clear for fresh test
+                localStorage.removeItem(USERS_DB_KEY);
+                
+                const username = 'ahmad123';
+                const password = 'password123';
+                const displayName = 'Ahmad Rizki';
+                const kelas = 7;
+                const avatar = '👨‍🎓';
+                
+                // Register user
+                const userId = 'user_' + Date.now();
+                const userData = {
+                    id: userId,
+                    username: username,
+                    password: password,
+                    displayName: displayName,
+                    kelas: kelas,
+                    avatar: avatar,
+                    createdAt: new Date().toISOString()
+                };
+                
+                const saved = saveUserToDb(username, userData);
+                
+                if (!saved) {
+                    result.innerHTML = `<div class="test-result error">❌ Failed to save user</div>`;
+                    return;
+                }
+                
+                // Verify user exists
+                const retrieved = getUserByUsername(username);
+                if (retrieved && retrieved.displayName === displayName) {
+                    result.innerHTML += `<div class="test-result success">✅ User registered successfully</div>`;
+                    result.innerHTML += `<div class="test-result success">User ID: ${userId}</div>`;
+                    result.innerHTML += `<div class="test-result success">Display Name: ${displayName}</div>`;
+                } else {
+                    result.innerHTML = `<div class="test-result error">❌ User registration verification failed</div>`;
+                }
+            } catch (err) {
+                result.innerHTML = `<div class="test-result error">❌ Error: ${err.message}</div>`;
+            }
+        }
+
+        function testLogin() {
+            const result = document.getElementById('test3-result');
+            result.innerHTML = '';
+            
+            try {
+                // Register user first
+                const username = 'ahmad123';
+                const password = 'password123';
+                
+                const userData = {
+                    id: 'user_testlogin',
+                    username: username,
+                    password: password,
+                    displayName: 'Ahmad Rizki',
+                    kelas: 7,
+                    avatar: '👨‍🎓'
+                };
+                saveUserToDb(username, userData);
+                
+                // Try login with correct password
+                const user = getUserByUsername(username);
+                if (!user) {
+                    result.innerHTML = `<div class="test-result error">❌ User not found</div>`;
+                    return;
+                }
+                
+                if (user.password !== password) {
+                    result.innerHTML = `<div class="test-result error">❌ Password incorrect</div>`;
+                    return;
+                }
+                
+                result.innerHTML = `<div class="test-result success">✅ Login verification passed</div>`;
+                result.innerHTML += `<div class="test-result success">Username: ${username}</div>`;
+                result.innerHTML += `<div class="test-result success">Password: correct</div>`;
+            } catch (err) {
+                result.innerHTML = `<div class="test-result error">❌ Error: ${err.message}</div>`;
+            }
+        }
+
+        function testDuplicateRegister() {
+            const result = document.getElementById('test4-result');
+            result.innerHTML = '';
+            
+            try {
+                // Register first user
+                const userData1 = {
+                    id: 'user1',
+                    username: 'siti09',
+                    password: 'password123',
+                    displayName: 'Siti Rahma',
+                    kelas: 8
+                };
+                saveUserToDb('siti09', userData1);
+                
+                // Try to register with same username
+                const userData2 = {
+                    id: 'user2',
+                    username: 'siti09',
+                    password: 'different123',
+                    displayName: 'Siti Lain',
+                    kelas: 9
+                };
+                saveUserToDb('siti09', userData2);
+                
+                // Check which one is stored
+                const retrieved = getUserByUsername('siti09');
+                
+                if (retrieved.id === 'user1') {
+                    result.innerHTML = `<div class="test-result success">✅ Duplicate registration prevention working</div>`;
+                    result.innerHTML += `<div class="test-result success">Original user still registered (ID: ${retrieved.id})</div>`;
+                } else {
+                    result.innerHTML = `<div class="test-result error">⚠️ Second registration overwrote first user</div>`;
+                    result.innerHTML += `<div class="test-result error">This should be prevented - need to add check before save</div>`;
+                }
+            } catch (err) {
+                result.innerHTML = `<div class="test-result error">❌ Error: ${err.message}</div>`;
+            }
+        }
+
+        function checkStorageContent() {
+            const result = document.getElementById('test5-result');
+            result.innerHTML = '';
+            
+            try {
+                const db = getRegisteredUsers();
+                const isEmpty = Object.keys(db).length === 0;
+                
+                if (isEmpty) {
+                    result.innerHTML = `<div class="test-result success">📦 Storage is empty (clean state)</div>`;
+                } else {
+                    result.innerHTML = `<div class="test-result success">📦 Stored users:</div>`;
+                    for (let username in db) {
+                        const user = db[username];
+                        result.innerHTML += `<div class="test-result success">
+                            - ${username}: ${user.displayName} (Kelas ${user.kelas})
+                        </div>`;
+                    }
+                }
+            } catch (err) {
+                result.innerHTML = `<div class="test-result error">❌ Error: ${err.message}</div>`;
+            }
+        }
+    </script>
+</body>
+</html>

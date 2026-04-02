@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quick Auth Test</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            background: white;
+            border-radius: 15px;
+            padding: 40px;
+            max-width: 600px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        h1 { color: #333; margin: 0 0 30px 0; text-align: center; }
+        .section {
+            margin-bottom: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+        }
+        .section h3 { margin: 0 0 15px 0; color: #333; }
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s;
+            width: 100%;
+            margin: 8px 0;
+        }
+        button:hover { background: #764ba2; transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
+        .status {
+            margin-top: 15px;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 14px;
+            display: none;
+        }
+        .status.show { display: block; }
+        .status.success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .status.error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        .status.info { background: #d1ecf1; color: #0c5460; border: 1px solid #bee5eb; }
+        .code { background: #2d2d2d; color: #f8f8f2; padding: 15px; border-radius: 5px; overflow-x: auto; font-size: 12px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔐 Auth System Quick Test</h1>
+        
+        <div class="section">
+            <h3>1️⃣ Test Auth Module Loading</h3>
+            <button onclick="testAuthLoading()">Load Utils & Check</button>
+            <div id="status1" class="status"></div>
+        </div>
+
+        <div class="section">
+            <h3>2️⃣ Test User Session</h3>
+            <button onclick="testUserSession()">Check Current User</button>
+            <div id="status2" class="status"></div>
+        </div>
+
+        <div class="section">
+            <h3>3️⃣ Test Login Simulation</h3>
+            <p>Creates a test user in storage without actual login form</p>
+            <button onclick="simulateLogin()">Create Test User</button>
+            <div id="status3" class="status"></div>
+        </div>
+
+        <div class="section">
+            <h3>4️⃣ Go to Dashboard</h3>
+            <p>After creating test user, you can go to dashboard</p>
+            <button onclick="goDashboard()" style="background: #28a745;">→ Go to Dashboard</button>
+            <button onclick="goLogin()" style="background: #17a2b8;">→ Go to Login</button>
+            <div id="status4" class="status"></div>
+        </div>
+
+        <div class="section">
+            <h3>5️⃣ Debug Info</h3>
+            <button onclick="showDebugInfo()">Show Storage Contents</button>
+            <div id="debug-info"></div>
+        </div>
+    </div>
+
+    <!-- Load auth modules -->
+    <script src="edunusantara-lms/edunusantara-lms/utils/storage.js"></script>
+    <script src="edunusantara-lms/edunusantara-lms/utils/auth.js"></script>
+
+    <script>
+        function showStatus(elementId, message, type = 'info') {
+            const el = document.getElementById(elementId);
+            el.textContent = message;
+            el.className = 'status show ' + type;
+        }
+
+        function testAuthLoading() {
+            const el = document.getElementById('status1');
+            el.innerHTML = '';
+
+            setTimeout(() => {
+                if (typeof EDU_AUTH === 'undefined') {
+                    showStatus('status1', '❌ EDU_AUTH not loaded. Check console for errors.', 'error');
+                    console.error('EDU_AUTH is undefined');
+                    return;
+                }
+
+                showStatus('status1', '✅ EDU_AUTH loaded successfully!', 'success');
+                console.log('EDU_AUTH:', EDU_AUTH);
+            }, 500);
+        }
+
+        function testUserSession() {
+            if (typeof EDU_AUTH === 'undefined') {
+                showStatus('status2', '❌ EDU_AUTH not loaded first!', 'error');
+                return;
+            }
+
+            const user = EDU_AUTH.getCurrentUser();
+            const isLoggedIn = EDU_AUTH.isLoggedIn();
+
+            if (user && isLoggedIn) {
+                showStatus('status2', `✅ User logged in: ${user.nama} (Kelas ${user.kelas})`, 'success');
+            } else if (user) {
+                showStatus('status2', `⚠️ User data exists but isLoggedIn=false. User: ${JSON.stringify(user)}`, 'info');
+            } else {
+                showStatus('status2', '❌ No user logged in. Please login first or create test user.', 'error');
+            }
+        }
+
+        function simulateLogin() {
+            if (typeof EDU_AUTH === 'undefined') {
+                showStatus('status3', '❌ EDU_AUTH not loaded!', 'error');
+                return;
+            }
+
+            const testUser = {
+                id: 'test_' + Date.now(),
+                nama: 'Test Ahmad',
+                kelas: 7,
+                avatar: '👨‍🎓',
+                createdAt: new Date().toISOString()
+            };
+
+            console.log('Creating test user:', testUser);
+            const result = EDU_AUTH.setCurrentUser(testUser);
+
+            if (result) {
+                const verify = EDU_AUTH.getCurrentUser();
+                showStatus('status3', `✅ Test user created: ${verify.nama} (ID: ${verify.id.substring(0, 20)}...)`, 'success');
+            } else {
+                showStatus('status3', '❌ Failed to create test user', 'error');
+            }
+        }
+
+        function goDashboard() {
+            if (typeof EDU_AUTH === 'undefined' || !EDU_AUTH.getCurrentUser()) {
+                showStatus('status4', '⚠️ No user logged in. Create test user first!', 'error');
+                return;
+            }
+            window.location.href = 'edunusantara-lms/edunusantara-lms/index.html';
+        }
+
+        function goLogin() {
+            window.location.href = 'edunusantara-lms/edunusantara-lms/login.html';
+        }
+
+        function showDebugInfo() {
+            const debugEl = document.getElementById('debug-info');
+            debugEl.innerHTML = '';
+
+            const info = `
+<strong>Browser Storage Contents:</strong>
+<div class="code" style="margin-top: 10px;">
+Keys in localStorage:
+${Object.keys(localStorage).filter(k => k.includes('edunusantara')).map(k => `${k}: ${localStorage.getItem(k).substring(0, 100)}...`).join('\n')}
+
+Current User: ${localStorage.getItem('edunusantara_current_user')}
+
+Is Logged In: ${typeof EDU_AUTH !== 'undefined' ? EDU_AUTH.isLoggedIn() : 'N/A'}
+</div>
+            `;
+            debugEl.innerHTML = info;
+        }
+
+        // Auto-test on load
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                console.clear();
+                testAuthLoading();
+            }, 100);
+        });
+    </script>
+</body>
+</html>
